@@ -1,0 +1,26 @@
+[Unit]
+Description=LVGL touch dashboard fed over MQTT
+Documentation=https://github.com/MarekJavurek/rpi2-kiosk-mqtt-ha
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/kiosk/kiosk.env
+ExecStart=/usr/local/bin/kiosk
+Restart=always
+RestartSec=3
+
+# Runs as a throw-away unprivileged user that may only use the screen and
+# input devices. Credentials stay in the root-only environment file.
+DynamicUser=yes
+SupplementaryGroups=video input
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

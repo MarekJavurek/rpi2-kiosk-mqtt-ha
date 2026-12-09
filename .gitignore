@@ -1,0 +1,9 @@
+build/
+build-*/
+.deps/
+*.bmp
+*.env
+!config/kiosk.example.env
+.vscode/
+.idea/
+.DS_Store
