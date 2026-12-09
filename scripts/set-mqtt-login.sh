@@ -49,8 +49,14 @@ ask() {
 }
 
 # Collect everything first so a rejected answer leaves the file untouched.
-ask KIOSK_MQTT_HOST "Broker host or IP address"
+# The broker is usually another machine (the one running Mosquitto or Home
+# Assistant), so "localhost" is only right if it runs on this very device.
+ask KIOSK_MQTT_HOST "Address of the machine running the MQTT broker"
 host="$answer"
+if [ -z "$host" ]; then
+    echo "The broker address is required." >&2
+    exit 1
+fi
 ask KIOSK_MQTT_PORT "Broker port"
 port="$answer"
 ask KIOSK_MQTT_USER "MQTT user"

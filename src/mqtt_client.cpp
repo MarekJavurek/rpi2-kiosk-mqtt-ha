@@ -27,8 +27,8 @@ std::string json_escape(const std::string& in) {
 
 }  // namespace
 
-MqttClient::MqttClient(const Config& config, DataStore& store, int page_count)
-    : config_(config), store_(store), page_count_(page_count) {
+MqttClient::MqttClient(const Config& config, DataStore& store, int page_count, bool probe)
+    : config_(config), store_(store), page_count_(page_count), probe_(probe) {
     state_prefix_ = config_.mqtt_prefix + "/state/";
     status_topic_ = config_.mqtt_prefix + "/status";
     page_topic_ = config_.mqtt_prefix + "/page";
@@ -41,7 +41,9 @@ bool MqttClient::start() {
     if (started_) return true;
 
     mosquitto_lib_init();
-    mosq_ = mosquitto_new(config_.mqtt_client_id.c_str(), true, this);
+    // A probe must not take over the session of a kiosk that is already running.
+    const std::string client_id = probe_ ? config_.mqtt_client_id + "-check" : config_.mqtt_client_id;
+    mosq_ = mosquitto_new(client_id.c_str(), true, this);
     if (!mosq_) {
         std::fprintf(stderr, "mqtt: cannot create client\n");
         return false;
@@ -51,7 +53,7 @@ bool MqttClient::start() {
         mosquitto_username_pw_set(mosq_, config_.mqtt_user.c_str(),
                                   config_.mqtt_password.empty() ? nullptr : config_.mqtt_password.c_str());
     }
-    mosquitto_will_set(mosq_, status_topic_.c_str(), 7, "offline", 1, true);
+    if (!probe_) mosquitto_will_set(mosq_, status_topic_.c_str(), 7, "offline", 1, true);
     mosquitto_reconnect_delay_set(mosq_, 2, 30, true);
     mosquitto_connect_callback_set(mosq_, &MqttClient::on_connect);
     mosquitto_disconnect_callback_set(mosq_, &MqttClient::on_disconnect);
@@ -63,6 +65,10 @@ bool MqttClient::start() {
         // Not fatal: the network thread keeps retrying (broker may still be booting).
         std::fprintf(stderr, "mqtt: connect to %s:%d failed (%s), retrying in background\n",
                      config_.mqtt_host.c_str(), config_.mqtt_port, mosquitto_strerror(rc));
+        {
+            std::lock_guard<std::mutex> lock(error_mutex_);
+            last_error_ = mosquitto_strerror(rc);
+        }
         store_.set_link(LinkState::Offline);
     }
     rc = mosquitto_loop_start(mosq_);
@@ -79,7 +85,7 @@ bool MqttClient::start() {
 void MqttClient::stop() {
     if (!mosq_) return;
     if (started_) {
-        mosquitto_publish(mosq_, nullptr, status_topic_.c_str(), 7, "offline", 1, true);
+        if (!probe_) mosquitto_publish(mosq_, nullptr, status_topic_.c_str(), 7, "offline", 1, true);
         mosquitto_disconnect(mosq_);
         mosquitto_loop_stop(mosq_, false);
         started_ = false;
@@ -94,7 +100,13 @@ void MqttClient::publish(const std::string& topic, const std::string& payload, b
     mosquitto_publish(mosq_, nullptr, topic.c_str(), static_cast<int>(payload.size()), payload.data(), 1, retain);
 }
 
+std::string MqttClient::last_error() const {
+    std::lock_guard<std::mutex> lock(error_mutex_);
+    return last_error_;
+}
+
 void MqttClient::publish_page(int page) {
+    if (probe_) return;
     last_page_ = page;
     publish(page_topic_, std::to_string(page), true);
 }
@@ -127,15 +139,25 @@ void MqttClient::on_connect(mosquitto* mosq, void* self_ptr, int rc) {
     auto* self = static_cast<MqttClient*>(self_ptr);
     if (rc != 0) {
         std::fprintf(stderr, "mqtt: broker refused the connection (%s)\n", mosquitto_connack_string(rc));
+        {
+            std::lock_guard<std::mutex> lock(self->error_mutex_);
+            self->last_error_ = mosquitto_connack_string(rc);
+        }
         self->store_.set_link(LinkState::Offline);
         return;
     }
+    {
+        std::lock_guard<std::mutex> lock(self->error_mutex_);
+        self->last_error_.clear();
+    }
     std::fprintf(stderr, "mqtt: connected to %s:%d\n", self->config_.mqtt_host.c_str(), self->config_.mqtt_port);
     mosquitto_subscribe(mosq, nullptr, (self->state_prefix_ + "#").c_str(), 0);
-    mosquitto_subscribe(mosq, nullptr, self->cmd_page_topic_.c_str(), 0);
-    self->publish(self->status_topic_, "online", true);
-    if (self->last_page_ > 0) self->publish(self->page_topic_, std::to_string(self->last_page_), true);
-    if (self->config_.ha_discovery) self->publish_discovery();
+    if (!self->probe_) {
+        mosquitto_subscribe(mosq, nullptr, self->cmd_page_topic_.c_str(), 0);
+        self->publish(self->status_topic_, "online", true);
+        if (self->last_page_ > 0) self->publish(self->page_topic_, std::to_string(self->last_page_), true);
+        if (self->config_.ha_discovery) self->publish_discovery();
+    }
     self->store_.set_link(LinkState::Online);
 }
 

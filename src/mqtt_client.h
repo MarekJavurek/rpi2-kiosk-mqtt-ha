@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mutex>
 #include <string>
 
 struct Config;
@@ -16,7 +17,9 @@ struct mosquitto_message;
 ///   <prefix>/page          out  page currently shown (retained)
 class MqttClient {
 public:
-    MqttClient(const Config& config, DataStore& store, int page_count);
+    /// `probe` makes the client a silent observer for `kiosk --check-mqtt`: its own
+    /// client id, no last will, no status, page or discovery messages.
+    MqttClient(const Config& config, DataStore& store, int page_count, bool probe = false);
     ~MqttClient();
 
     MqttClient(const MqttClient&) = delete;
@@ -24,6 +27,8 @@ public:
 
     /// Start connecting in the background. Reconnects on its own.
     bool start();
+    /// Why the broker refused the last connection attempt (empty if it did not).
+    std::string last_error() const;
     void stop();
 
     /// Publish the page currently shown (1-based).
@@ -40,6 +45,7 @@ private:
     const Config& config_;
     DataStore& store_;
     int page_count_;
+    bool probe_;
     mosquitto* mosq_ = nullptr;
     bool started_ = false;
     int last_page_ = 0;
@@ -48,4 +54,6 @@ private:
     std::string status_topic_;
     std::string page_topic_;
     std::string cmd_page_topic_;
+    std::string last_error_;
+    mutable std::mutex error_mutex_;
 };

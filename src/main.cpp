@@ -9,8 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "config.h"
 #include "data_store.h"
@@ -34,6 +36,7 @@ void usage() {
         "  --demo               show built-in sample data instead of MQTT (same as KIOSK_DEMO=1)\n"
         "  --snapshot DIR       render every page to DIR/page-N.bmp with sample data and exit\n"
         "  --benchmark          time software rendering of every page and exit\n"
+        "  --check-mqtt         connect to the broker, list the values received and exit\n"
         "  --size WIDTHxHEIGHT  panel size for --snapshot / --benchmark (default 1024x600)\n"
         "  --version            print the version\n"
         "  --help               this text\n\n"
@@ -44,6 +47,47 @@ double now_ms() {
     using namespace std::chrono;
     return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
 }
+
+#ifdef KIOSK_WITH_MQTT
+/// Diagnostic for a kiosk without a screen attached: does the login work and
+/// is anything being published for us? Connects as a silent observer.
+int run_mqtt_check(const Config& config) {
+    if (config.mqtt_host.empty()) {
+        std::fprintf(stderr, "KIOSK_MQTT_HOST is not set.\n");
+        return 2;
+    }
+    std::printf("broker %s:%d, user '%s', topics %s/state/#\n", config.mqtt_host.c_str(), config.mqtt_port,
+                config.mqtt_user.c_str(), config.mqtt_prefix.c_str());
+    DataStore store;
+    MqttClient mqtt(config, store, 0, true);
+    if (!mqtt.start()) return 1;
+
+    // Wait for the connection, then a little longer for retained values.
+    LinkState link = LinkState::Connecting;
+    for (int i = 0; i < 80 && link != LinkState::Online; ++i) {
+        usleep(100 * 1000);
+        link = store.link();
+        if (link == LinkState::Offline && !mqtt.last_error().empty()) break;
+    }
+    if (link != LinkState::Online) {
+        const std::string reason = mqtt.last_error();
+        std::printf("NOT CONNECTED: %s\n", reason.empty() ? "no answer from the broker" : reason.c_str());
+        mqtt.stop();
+        return 1;
+    }
+    usleep(1500 * 1000);
+    const Data data = store.snapshot();
+    std::printf("CONNECTED, %zu value(s) received\n", data.values.size());
+    std::vector<std::string> keys;
+    for (const auto& entry : data.values) keys.push_back(entry.first);
+    std::sort(keys.begin(), keys.end());
+    for (const std::string& key : keys) std::printf("  %-22s %g\n", key.c_str(), data.get(key));
+    if (keys.empty())
+        std::printf("Nothing is published (retained) under %s/state/ yet.\n", config.mqtt_prefix.c_str());
+    mqtt.stop();
+    return 0;
+}
+#endif
 
 int run_offscreen(Config config, const std::string& snapshot_dir, bool benchmark, int width, int height) {
     lv_init();
@@ -107,6 +151,7 @@ int main(int argc, char** argv) {
     Config config = Config::from_env();
     std::string snapshot_dir;
     bool benchmark = false;
+    bool check_mqtt = false;
     int width = 1024;
     int height = 600;
 
@@ -122,6 +167,8 @@ int main(int argc, char** argv) {
             config.demo = true;
         } else if (arg == "--benchmark") {
             benchmark = true;
+        } else if (arg == "--check-mqtt") {
+            check_mqtt = true;
         } else if (arg == "--snapshot" && i + 1 < argc) {
             snapshot_dir = argv[++i];
         } else if (arg == "--size" && i + 1 < argc) {
@@ -136,6 +183,14 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (check_mqtt) {
+#ifdef KIOSK_WITH_MQTT
+        return run_mqtt_check(config);
+#else
+        std::fprintf(stderr, "This build has no MQTT support (KIOSK_WITH_MQTT=OFF).\n");
+        return 2;
+#endif
+    }
     if (benchmark || !snapshot_dir.empty()) return run_offscreen(config, snapshot_dir, benchmark, width, height);
 
     std::signal(SIGINT, on_signal);

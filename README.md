@@ -182,6 +182,10 @@ declare it in `src/ui/ui.h` and add it to the `factories` list in `src/ui/ui.cpp
   if the wrong device is picked.
 - **Red `MQTT` warning in the status bar.** The broker is unreachable or
   refused the login; the reason is in `journalctl -u kiosk`.
+- **Is the login right, and is anything arriving?** `kiosk --check-mqtt` connects
+  as a silent observer, prints the reason if the broker refuses it and lists the
+  values it received. It works without a display. Run it with the service's
+  settings: `sudo sh -c 'set -a; . /etc/kiosk/kiosk.env; kiosk --check-mqtt'`.
 - **Everything shows `--`.** Nothing has been published under
   `<prefix>/state/` yet, or it was not retained.
 
