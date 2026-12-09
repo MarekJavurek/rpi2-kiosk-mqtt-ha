@@ -1,0 +1,78 @@
+# Example: publish Home Assistant entities to the kiosk over MQTT.
+#
+# Replace the entity ids with your own, both in `map` and in the trigger list
+# (a trigger cannot read the list from a variable). Paste the result into
+# automations.yaml, or create a new automation and switch to YAML mode.
+#
+# Values are published retained, so the kiosk gets all of them as soon as it
+# connects. On Home Assistant start every value is published once.
+- alias: "Kiosk: publish energy values"
+  id: kiosk_publish_energy_values
+  mode: queued
+  max: 50
+  variables:
+    prefix: kiosk
+    map:
+      sensor.solar_power: pv_power
+      sensor.solar_energy_today: pv_energy_today
+      sensor.battery_state_of_charge: battery_soc
+      sensor.battery_power: battery_power
+      sensor.grid_power: grid_power
+      sensor.grid_import_today: grid_import_today
+      sensor.grid_export_today: grid_export_today
+      sensor.house_power: house_power
+      sensor.house_energy_today: house_energy_today
+      sensor.heat_pump_power: hp_power_in
+      sensor.heat_pump_heat_output: hp_power_out
+      sensor.heat_pump_cop: hp_cop
+      sensor.heat_pump_energy_today: hp_energy_in_today
+      sensor.heat_pump_heat_today: hp_energy_out_today
+      sensor.heat_pump_flow_temperature: hp_flow_temp
+      sensor.heat_pump_return_temperature: hp_return_temp
+      sensor.hot_water_temperature: dhw_temp
+      sensor.outdoor_temperature: outdoor_temp
+  triggers:
+    - trigger: state
+      id: changed
+      entity_id:
+        - sensor.solar_power
+        - sensor.solar_energy_today
+        - sensor.battery_state_of_charge
+        - sensor.battery_power
+        - sensor.grid_power
+        - sensor.grid_import_today
+        - sensor.grid_export_today
+        - sensor.house_power
+        - sensor.house_energy_today
+        - sensor.heat_pump_power
+        - sensor.heat_pump_heat_output
+        - sensor.heat_pump_cop
+        - sensor.heat_pump_energy_today
+        - sensor.heat_pump_heat_today
+        - sensor.heat_pump_flow_temperature
+        - sensor.heat_pump_return_temperature
+        - sensor.hot_water_temperature
+        - sensor.outdoor_temperature
+    - trigger: homeassistant
+      id: startup
+      event: start
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: changed
+          sequence:
+            - action: mqtt.publish
+              data:
+                topic: "{{ prefix }}/state/{{ map[trigger.entity_id] }}"
+                payload: "{{ trigger.to_state.state }}"
+                retain: true
+      default:
+        - repeat:
+            for_each: "{{ map.keys() | list }}"
+            sequence:
+              - action: mqtt.publish
+                data:
+                  topic: "{{ prefix }}/state/{{ map[repeat.item] }}"
+                  payload: "{{ states(repeat.item) }}"
+                  retain: true
