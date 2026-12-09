@@ -12,8 +12,8 @@
 
 - [ ] First run on the real panel: confirm DRM start-up as an unprivileged
       user, touch calibration and swipe smoothness
-- [ ] Tune rendering on the Pi 2 with the numbers from `--benchmark`
-      (render threads, 16-bit colour, lighter effects while swiping)
+- [ ] Tune rendering on the real panel (render threads, 16-bit colour, a
+      shorter refresh period); off-screen numbers are in the README
 - [ ] Mark values as stale when they stop arriving
 - [ ] Screen blanking and wake on touch (DPMS), brightness where the panel
       supports it, both controllable over MQTT

@@ -113,8 +113,23 @@ build/kiosk --benchmark                       # software render timings
 ```
 
 `-DKIOSK_BACKEND=sdl` builds a desktop simulator window instead (needs
-`libsdl2-dev`); the mouse acts as the touchscreen. It has seen less testing than
-the DRM backend.
+`libsdl2-dev`); the mouse acts as the touchscreen. It compiles, but has not been
+tried on a real desktop yet.
+
+## Performance
+
+Measured on a Raspberry Pi 2 Model B (Rev 1.1) with `build/kiosk --benchmark`:
+software rendering, NEON, one render thread, 32-bit colour.
+
+| Panel | Full page redraw | Frame during a swipe | Frame of the flow animation |
+| --- | --- | --- | --- |
+| 800x480 | 10-16 ms | 15 ms | 3.5 ms |
+| 1024x600 | 16-23 ms | 22 ms | 3.8 ms |
+| 1280x800 | 21-33 ms | 30 ms | 4.2 ms |
+
+These are render times only; presenting the frame to the display comes on top.
+The refresh period is 33 ms (30 fps). The first build takes about 8 minutes on
+a Pi 2, plus the LVGL download.
 
 ## Build options
 
