@@ -2,8 +2,10 @@
 
 #include <strings.h>
 
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 
 namespace {
 
@@ -35,6 +37,31 @@ bool env_bool(const char* name, bool fallback) {
 }
 
 }  // namespace
+
+bool Config::load_env_file(const std::string& path, std::string& error) {
+    std::ifstream file(path);
+    if (!file) {
+        error = path + ": " + std::strerror(errno);
+        return false;
+    }
+    std::string line;
+    while (std::getline(file, line)) {
+        // Strip the line ending and surrounding blanks; skip comments.
+        const size_t begin = line.find_first_not_of(" \t");
+        if (begin == std::string::npos || line[begin] == '#') continue;
+        const size_t end = line.find_last_not_of(" \t\r\n");
+        line = line.substr(begin, end - begin + 1);
+
+        const size_t equals = line.find('=');
+        if (equals == std::string::npos || equals == 0) continue;
+        const std::string key = line.substr(0, equals);
+        std::string value = line.substr(equals + 1);
+        if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front())
+            value = value.substr(1, value.size() - 2);
+        setenv(key.c_str(), value.c_str(), 1);
+    }
+    return true;
+}
 
 Config Config::from_env() {
     Config c;

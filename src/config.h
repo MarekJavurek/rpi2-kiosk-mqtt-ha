@@ -34,4 +34,9 @@ struct Config {
     int chart_minutes = 60;        // KIOSK_CHART_MINUTES
 
     static Config from_env();
+
+    /// Read KEY=value lines from a file into the environment (same format as
+    /// the systemd EnvironmentFile). For running outside systemd, e.g. the
+    /// desktop simulator. Returns false and sets `error` if it cannot be read.
+    static bool load_env_file(const std::string& path, std::string& error);
 };

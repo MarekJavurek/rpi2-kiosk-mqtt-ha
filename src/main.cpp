@@ -33,6 +33,7 @@ void usage() {
     std::printf(
         "kiosk " KIOSK_VERSION " - LVGL touch dashboard fed over MQTT\n\n"
         "Usage: kiosk [options]\n"
+        "  --env-file FILE      read KIOSK_* settings from FILE (KEY=value lines) first\n"
         "  --demo               show built-in sample data instead of MQTT (same as KIOSK_DEMO=1)\n"
         "  --snapshot DIR       render every page to DIR/page-N.bmp with sample data and exit\n"
         "  --benchmark          time software rendering of every page and exit\n"
@@ -148,6 +149,16 @@ int run_offscreen(Config config, const std::string& snapshot_dir, bool benchmark
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Settings from a file must be in the environment before they are read.
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::string(argv[i]) == "--env-file") {
+            std::string error;
+            if (!Config::load_env_file(argv[i + 1], error)) {
+                std::fprintf(stderr, "cannot read %s\n", error.c_str());
+                return 2;
+            }
+        }
+    }
     Config config = Config::from_env();
     std::string snapshot_dir;
     bool benchmark = false;
@@ -163,6 +174,8 @@ int main(int argc, char** argv) {
         } else if (arg == "--version") {
             std::printf("kiosk " KIOSK_VERSION " (backend: %s)\n", platform::name());
             return 0;
+        } else if (arg == "--env-file" && i + 1 < argc) {
+            ++i;  // already loaded above
         } else if (arg == "--demo") {
             config.demo = true;
         } else if (arg == "--benchmark") {

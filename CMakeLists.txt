@@ -115,10 +115,26 @@ else()
 endif()
 
 if(KIOSK_WITH_MQTT)
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(MOSQUITTO REQUIRED IMPORTED_TARGET libmosquitto)
+  # Prefer pkg-config; fall back to a plain search so the build also works
+  # where pkg-config is not installed (for example Homebrew on macOS).
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(MOSQUITTO QUIET IMPORTED_TARGET libmosquitto)
+  endif()
+  if(MOSQUITTO_FOUND)
+    target_link_libraries(kiosk PRIVATE PkgConfig::MOSQUITTO)
+  else()
+    find_path(MOSQUITTO_INCLUDE_DIR mosquitto.h)
+    find_library(MOSQUITTO_LIBRARY mosquitto)
+    if(NOT MOSQUITTO_INCLUDE_DIR OR NOT MOSQUITTO_LIBRARY)
+      message(FATAL_ERROR
+        "libmosquitto not found. Install libmosquitto-dev (Debian, Raspberry Pi OS) "
+        "or mosquitto (Homebrew), or configure with -DKIOSK_WITH_MQTT=OFF.")
+    endif()
+    target_include_directories(kiosk PRIVATE "${MOSQUITTO_INCLUDE_DIR}")
+    target_link_libraries(kiosk PRIVATE "${MOSQUITTO_LIBRARY}")
+  endif()
   target_sources(kiosk PRIVATE src/mqtt_client.cpp)
-  target_link_libraries(kiosk PRIVATE PkgConfig::MOSQUITTO)
   target_compile_definitions(kiosk PRIVATE KIOSK_WITH_MQTT=1)
 endif()
 

@@ -119,9 +119,19 @@ build/kiosk --snapshot shots --size 800x480   # writes shots/page-N.bmp
 build/kiosk --benchmark                       # software render timings
 ```
 
-`-DKIOSK_BACKEND=sdl` builds a desktop simulator window instead (needs
-`libsdl2-dev`); the mouse acts as the touchscreen. It compiles, but has not been
-tried on a real desktop yet.
+`-DKIOSK_BACKEND=sdl` builds a desktop simulator window instead (needs SDL2:
+`libsdl2-dev` on Debian, `sdl2` and `mosquitto` from Homebrew on macOS); the
+mouse acts as the touchscreen:
+
+```sh
+cmake -S . -B build-sim -DKIOSK_BACKEND=sdl
+cmake --build build-sim -j
+build-sim/kiosk --demo                      # sample data
+
+cp config/kiosk.example.env kiosk-sim.env   # *.env files are git-ignored
+KIOSK_ENV_FILE=kiosk-sim.env sh scripts/set-mqtt-login.sh
+build-sim/kiosk --env-file kiosk-sim.env    # live data from your broker
+```
 
 ## Performance
 
