@@ -7,6 +7,7 @@
 - [x] Pages: energy flow, solar & battery, heat pump
 - [x] Demo mode, `--snapshot`, `--benchmark`
 - [x] systemd unit running as an unprivileged dynamic user, install script
+- [x] Login helper (`scripts/set-mqtt-login.sh`) and a Node-RED example flow
 
 ## Next
 

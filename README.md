@@ -50,13 +50,17 @@ The script installs the build tools, compiles the kiosk (LVGL is fetched during
 the first build, which takes a while on a Pi 2), installs `/usr/local/bin/kiosk`
 and a `kiosk.service`, and creates `/etc/kiosk/kiosk.env`.
 
-Then set the broker address and credentials and start it:
+Then set the broker address and login. The script asks for them, stores them in
+`/etc/kiosk/kiosk.env`, switches demo mode off and restarts the service; the
+password is typed at a hidden prompt:
 
 ```sh
-sudoedit /etc/kiosk/kiosk.env
-sudo systemctl restart kiosk
+sudo scripts/set-mqtt-login.sh
 journalctl -u kiosk -f
 ```
+
+Everything else (topic prefix, gauge scaling, start page) can be edited in
+`/etc/kiosk/kiosk.env` directly, followed by `sudo systemctl restart kiosk`.
 
 To see the dashboard before any data exists, set `KIOSK_DEMO=1`.
 
@@ -70,9 +74,12 @@ mosquitto_pub -r -t kiosk/state/battery_soc -m 78
 ```
 
 All keys, units and sign conventions are listed in [docs/topics.md](docs/topics.md).
-[examples/home-assistant](examples/home-assistant) contains an automation that
-publishes Home Assistant entities to those topics; a Node-RED flow or any other
-MQTT client works just as well.
+Two ready-made ways to publish Home Assistant entities to those topics:
+
+- [examples/home-assistant](examples/home-assistant): an automation,
+- [examples/node-red](examples/node-red): an importable Node-RED flow.
+
+Any other MQTT client works just as well.
 
 Create a dedicated broker user for the kiosk rather than sharing one with
 another client.

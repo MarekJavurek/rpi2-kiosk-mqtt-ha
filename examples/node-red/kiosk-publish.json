@@ -1,0 +1,85 @@
+[
+  {
+    "id": "kioskexample0001",
+    "type": "tab",
+    "label": "Kiosk MQTT",
+    "disabled": false,
+    "info": "Publishes Home Assistant values to <prefix>/state/<key> for rpi2-kiosk-mqtt-ha. Edit the MAP table in the function node."
+  },
+  {
+    "id": "kioskexample0002",
+    "type": "inject",
+    "z": "kioskexample0001",
+    "name": "every 2 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 5,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "kioskexample0003"
+      ]
+    ]
+  },
+  {
+    "id": "kioskexample0003",
+    "type": "function",
+    "z": "kioskexample0001",
+    "name": "HA -> kiosk/state",
+    "func": "// Publish Home Assistant values to the kiosk: <prefix>/state/<key>, retained.\n// Reads entity states from the global context that the Home Assistant server\n// node maintains (\"Enable global context store\" must be ticked in its settings).\n// Only changes are sent; everything is repeated once a minute.\nconst PREFIX = 'kiosk/state/';\nconst REFRESH_MS = 60 * 1000;\n\n// [kiosk key, Home Assistant entity, factor]\n// Use a factor of -1 where your inverter reports the opposite sign:\n// the kiosk expects battery_power > 0 = charging and grid_power > 0 = import.\nconst MAP = [\n    ['pv_power',            'sensor.solar_power',                  1],\n    ['pv_energy_today',     'sensor.solar_energy_today',           1],\n    ['battery_soc',         'sensor.battery_state_of_charge',      1],\n    ['battery_power',       'sensor.battery_power',                1],\n    ['grid_power',          'sensor.grid_power',                   1],\n    ['grid_import_today',   'sensor.grid_import_today',            1],\n    ['grid_export_today',   'sensor.grid_export_today',            1],\n    ['house_power',         'sensor.house_power',                  1],\n    ['house_energy_today',  'sensor.house_energy_today',           1],\n    ['hp_power_in',         'sensor.heat_pump_power',              1],\n    ['hp_power_out',        'sensor.heat_pump_heat_output',        1],\n    ['hp_cop',              'sensor.heat_pump_cop',                1],\n    ['hp_energy_in_today',  'sensor.heat_pump_energy_today',       1],\n    ['hp_energy_out_today', 'sensor.heat_pump_heat_today',         1],\n    ['hp_flow_temp',        'sensor.heat_pump_flow_temperature',   1],\n    ['hp_return_temp',      'sensor.heat_pump_return_temperature', 1],\n    ['dhw_temp',            'sensor.hot_water_temperature',        1],\n    ['outdoor_temp',        'sensor.outdoor_temperature',          1]\n];\n\nconst ha = global.get('homeassistant');\nconst states = ha && ha.homeAssistant && ha.homeAssistant.states;\nif (!states) {\n    node.status({ fill: 'red', shape: 'ring', text: 'no Home Assistant data in global context' });\n    return null;\n}\n\nconst last = context.get('last') || {};\nconst now = Date.now();\nconst out = [];\nfor (const [key, entity, factor] of MAP) {\n    const raw = states[entity] ? states[entity].state : 'unavailable';\n    const value = parseFloat(raw);\n    // A non-numeric state (unavailable, unknown) is passed on as it is,\n    // which makes the kiosk show \"--\" instead of a stale number.\n    const payload = Number.isFinite(value) ? String(Math.round(value * factor * 1000) / 1000) : String(raw);\n    const prev = last[key];\n    if (!prev || prev.payload !== payload || now - prev.ts >= REFRESH_MS) {\n        last[key] = { payload: payload, ts: now };\n        out.push({ topic: PREFIX + key, payload: payload, retain: true, qos: 0 });\n    }\n}\ncontext.set('last', last);\n\nif (out.length) node.status({ fill: 'green', shape: 'dot', text: MAP.length + ' values, sent ' + out.length });\nreturn [out];\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 370,
+    "y": 100,
+    "wires": [
+      [
+        "kioskexample0004"
+      ]
+    ]
+  },
+  {
+    "id": "kioskexample0004",
+    "type": "mqtt out",
+    "z": "kioskexample0001",
+    "name": "MQTT (retained)",
+    "topic": "",
+    "qos": "",
+    "retain": "",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "kioskexample0005",
+    "x": 600,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "kioskexample0005",
+    "type": "mqtt-broker",
+    "name": "MQTT broker",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  }
+]
