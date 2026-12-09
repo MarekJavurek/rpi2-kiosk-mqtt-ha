@@ -17,9 +17,10 @@ struct mosquitto_message;
 ///   <prefix>/page          out  page currently shown (retained)
 class MqttClient {
 public:
-    /// `probe` makes the client a silent observer for `kiosk --check-mqtt`: its own
-    /// client id, no last will, no status, page or discovery messages.
-    MqttClient(const Config& config, DataStore& store, int page_count, bool probe = false);
+    /// An `observer` only reads values: no last will, no status, page or discovery
+    /// messages and no remote page switching. Used by `kiosk --check-mqtt` and by
+    /// second instances such as the desktop simulator (KIOSK_MQTT_OBSERVER=1).
+    MqttClient(const Config& config, DataStore& store, int page_count, bool observer = false);
     ~MqttClient();
 
     MqttClient(const MqttClient&) = delete;
@@ -45,7 +46,7 @@ private:
     const Config& config_;
     DataStore& store_;
     int page_count_;
-    bool probe_;
+    bool observer_;
     mosquitto* mosq_ = nullptr;
     bool started_ = false;
     int last_page_ = 0;

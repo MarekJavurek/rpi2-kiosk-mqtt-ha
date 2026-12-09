@@ -95,6 +95,7 @@ Set in `/etc/kiosk/kiosk.env`; see [config/kiosk.example.env](config/kiosk.examp
 | `KIOSK_MQTT_USER`, `KIOSK_MQTT_PASSWORD` | *(empty)* | Broker credentials |
 | `KIOSK_MQTT_PREFIX` | `kiosk` | Topic prefix |
 | `KIOSK_MQTT_CLIENT_ID` | `rpi2-kiosk` | Client id, also the Home Assistant device id |
+| `KIOSK_MQTT_OBSERVER` | `0` | Only read values and publish nothing; for a second instance such as the simulator |
 | `KIOSK_HA_DISCOVERY` | `1` | Announce the kiosk through MQTT discovery |
 | `KIOSK_HA_DISCOVERY_PREFIX` | `homeassistant` | Discovery prefix |
 | `KIOSK_DEVICE_NAME` | `Kiosk` | Device name shown in Home Assistant |
@@ -129,6 +130,7 @@ cmake --build build-sim -j
 build-sim/kiosk --demo                      # sample data
 
 cp config/kiosk.example.env kiosk-sim.env   # *.env files are git-ignored
+# in kiosk-sim.env: KIOSK_MQTT_OBSERVER=1 and a client id of its own
 KIOSK_ENV_FILE=kiosk-sim.env sh scripts/set-mqtt-login.sh
 build-sim/kiosk --env-file kiosk-sim.env    # live data from your broker
 ```

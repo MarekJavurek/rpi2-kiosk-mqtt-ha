@@ -59,8 +59,11 @@ int run_mqtt_check(const Config& config) {
     }
     std::printf("broker %s:%d, user '%s', topics %s/state/#\n", config.mqtt_host.c_str(), config.mqtt_port,
                 config.mqtt_user.c_str(), config.mqtt_prefix.c_str());
+    // Its own client id, so the check never takes over a running kiosk's session.
+    Config probe = config;
+    probe.mqtt_client_id += "-check";
     DataStore store;
-    MqttClient mqtt(config, store, 0, true);
+    MqttClient mqtt(probe, store, 0, true);
     if (!mqtt.start()) return 1;
 
     // Wait for the connection, then a little longer for retained values.
@@ -223,7 +226,7 @@ int main(int argc, char** argv) {
         if (mqtt) mqtt->publish_page(page);
     });
     if (!config.demo && !config.mqtt_host.empty()) {
-        mqtt = std::make_unique<MqttClient>(config, store, ui::page_count());
+        mqtt = std::make_unique<MqttClient>(config, store, ui::page_count(), config.mqtt_observer);
         mqtt->publish_page(ui::page());  // remembered and sent once connected
         mqtt->start();
     }

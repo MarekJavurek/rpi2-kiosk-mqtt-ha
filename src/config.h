@@ -13,6 +13,7 @@ struct Config {
     std::string mqtt_password;        // KIOSK_MQTT_PASSWORD
     std::string mqtt_prefix = "kiosk";          // KIOSK_MQTT_PREFIX
     std::string mqtt_client_id = "rpi2-kiosk";  // KIOSK_MQTT_CLIENT_ID
+    bool mqtt_observer = false;       // KIOSK_MQTT_OBSERVER: read values only, publish nothing
 
     // Home Assistant MQTT discovery
     bool ha_discovery = true;                        // KIOSK_HA_DISCOVERY

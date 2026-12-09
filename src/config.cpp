@@ -71,6 +71,7 @@ Config Config::from_env() {
     c.mqtt_password = env_str("KIOSK_MQTT_PASSWORD", c.mqtt_password);
     c.mqtt_prefix = env_str("KIOSK_MQTT_PREFIX", c.mqtt_prefix);
     c.mqtt_client_id = env_str("KIOSK_MQTT_CLIENT_ID", c.mqtt_client_id);
+    c.mqtt_observer = env_bool("KIOSK_MQTT_OBSERVER", c.mqtt_observer);
 
     c.ha_discovery = env_bool("KIOSK_HA_DISCOVERY", c.ha_discovery);
     c.ha_discovery_prefix = env_str("KIOSK_HA_DISCOVERY_PREFIX", c.ha_discovery_prefix);
