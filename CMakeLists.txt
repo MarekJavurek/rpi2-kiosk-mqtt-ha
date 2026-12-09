@@ -134,6 +134,12 @@ if(KIOSK_WITH_MQTT)
     target_include_directories(kiosk PRIVATE "${MOSQUITTO_INCLUDE_DIR}")
     target_link_libraries(kiosk PRIVATE "${MOSQUITTO_LIBRARY}")
   endif()
+  # libmosquitto 2.1 and newer pull <cjson/cJSON.h> into mosquitto.h, but its
+  # pkg-config file does not always say where that header lives.
+  find_path(CJSON_INCLUDE_DIR cjson/cJSON.h)
+  if(CJSON_INCLUDE_DIR)
+    target_include_directories(kiosk PRIVATE "${CJSON_INCLUDE_DIR}")
+  endif()
   target_sources(kiosk PRIVATE src/mqtt_client.cpp)
   target_compile_definitions(kiosk PRIVATE KIOSK_WITH_MQTT=1)
 endif()
